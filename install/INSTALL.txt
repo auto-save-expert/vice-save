@@ -1,0 +1,99 @@
+VICESAVE
+========
+
+ViceSave saves GTA VI for you.
+
+  - Press Page Down to save.
+  - It also saves by itself every 10 minutes.
+  - It keeps your last 3 saves, so you can go back if something goes wrong.
+  - It will NEVER save over a save you made yourself.
+
+It works on larp and the games built from it: larp-amd, GIMZZY's build, Nerr, Vodka and MiniXS.
+You do NOT need Kerosene. If you have Kerosene, that's fine too.
+
+
+BEFORE YOU START
+----------------
+
+1. Close the game.
+2. Unzip this whole zip into a folder (Downloads is fine). Don't run anything from inside the zip.
+3. Back up your saves. ViceSave is new and has not been tested in the game yet.
+
+
+!! READ install.bat BEFORE YOU RUN IT !!
+---------------------------------------
+
+Never run a .bat file from the internet without reading it first. That goes for this one too.
+
+  - Right-click install.bat > Edit (or open it in Notepad). It's a few lines. It only runs install.ps1.
+  - Right-click install.ps1 > Open with > Notepad. Read it. The top of the file says what it does.
+  - It does not need admin rights and does not use the internet.
+  - It asks you before it changes anything.
+
+If anything in those files looks wrong to you, don't run them. Use the "by hand" steps below.
+
+
+HOW TO INSTALL  (pick ONE)
+--------------------------
+
+  A) YOU ALREADY HAVE KEROSENE
+     Copy mods\ViceSave.asi into your game's mods folder (the one with Kerosene.asi in it). Done.
+     Don't copy the other files. Keep Kerosene's.
+
+  B) LARP, LARP-AMD OR GIMZZY'S BUILD (no Kerosene)
+     Drag the "bin" folder and the "mods" folder from here onto your larp folder.
+     (Your larp folder is the one with series-x.cmd or play.cmd in it.)
+     If Windows asks to merge the folders, say yes. Nothing of larp's gets replaced.
+
+  C) NERR, VODKA, MINIXS, OR YOU'RE NOT SURE
+     Read install.bat first (see above). Then double-click it.
+     It finds your game, tells you what it found and asks before it does anything.
+     Can't find your game? Drag the file you start the game with onto the window, then press Enter.
+
+  By hand instead of install.bat:
+     Nerr:    same as B, but into Nerr-Windows-x64\runtime (not Nerr-Windows-x64 itself).
+     Vodka:   put bin\xinput1_4.dll NEXT TO vodka.exe (not in a bin folder). Put the mods folder there too.
+     MiniXS:  copy only what's in the mods folder into %LOCALAPPDATA%\larp\mods
+              (paste that into the File Explorer address bar). Don't copy xinput1_4.dll.
+
+
+FIRST TIME IN THE GAME
+----------------------
+
+1. Start the game. A message says "ViceSave ready: Page Down saves". No message? See below.
+2. Load a save you don't mind losing, and press Page Down.
+3. A message pops up:
+     - "saved to slot 1"         It works. Press Page Down 2 more times to set up slots 2 and 3.
+     - "that didn't save"        Press Page Down again. It tries the next way. Keep going until it saves.
+     - "couldn't find a way..."  It doesn't work on your game yet. Send us mods\ViceSave\vicesave.log.
+4. That's it. From now on Page Down saves, and it autosaves every 10 minutes.
+
+It won't save while you're dead, wanted, falling, swimming, or on a loading screen. It waits.
+Don't save in the middle of a mission.
+
+
+WHERE THINGS ARE
+----------------
+
+  mods\ViceSave\vicesave.log    what ViceSave did. Send this if something goes wrong.
+  mods\ViceSave\ViceSave.ini    settings. You don't need to change anything.
+  mods\ViceSave\guard\          a copy of your own saves, made before every save.
+
+
+SOMETHING WENT WRONG?
+---------------------
+
+  - No "ViceSave ready" message when the game starts? ViceSave isn't loading. Check you followed the
+    steps for your game, and that mods\ViceHook.dll and the loader (xinput1_4.dll) are where they should be.
+  - "couldn't find the game's save folder"? Page Down still saves, but autosave stays off. Open
+    mods\ViceSave\ViceSave.ini and put your save folder after save_dir = (the folder with your saves in it).
+  - Lost a save? Look in mods\ViceSave\guard\ (and any guard-<date> folder) for the copy.
+  - "autosave ... is now off"? It stopped itself to protect your saves. Send us vicesave.log.
+
+
+HOW TO UNINSTALL
+----------------
+
+Delete mods\ViceSave.asi and the mods\ViceSave folder.
+If you don't use Kerosene, also delete mods\ViceHook.dll and the loader
+(bin\xinput1_4.dll, or xinput1_4.dll next to vodka.exe).
