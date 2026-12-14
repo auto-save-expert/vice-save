@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install toolchain and build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm zip unzip
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install cargo-xwin
+        uses: taiki-e/install-action@cargo-xwin
+
+      - name: Cache xwin CRT/SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cargo-xwin
+          key: cargo-xwin-${{ runner.os }}-v1
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          OUT="$PWD/out/vicesave-windows-x64.zip"
+          ci/build.sh "$OUT"
+          list=$(unzip -Z1 "$OUT")
+          for f in mods/ViceSave.asi mods/ViceHook.dll bin/xinput1_4.dll install.bat; do
+            grep -qx "$f" <<<"$list" || { echo "the zip has no $f" >&2; exit 1; }
+          done
+          sha256sum "$OUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vicesave-windows-x64
+          path: out/vicesave-windows-x64.zip
+          if-no-files-found: error

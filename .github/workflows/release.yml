@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install toolchain and build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm zip unzip
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install cargo-xwin
+        uses: taiki-e/install-action@cargo-xwin
+
+      - name: Cache xwin CRT/SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cargo-xwin
+          key: cargo-xwin-${{ runner.os }}-v1
+
+      - name: Build release zip
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          cargo_v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "$cargo_v" = "$VERSION" ] || { echo "tag v$VERSION but Cargo.toml says $cargo_v" >&2; exit 1; }
+          ZIP="$PWD/out/ViceSave-$VERSION.zip"
+          ci/build.sh "$ZIP"
+          (cd out && sha256sum "$(basename "$ZIP")" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          ZIP="out/ViceSave-$VERSION.zip"
+          notes=$(awk -v v="## $VERSION" '$0 ~ "^## " { on = index($0, v) == 1 } on' CHANGELOG.md | sed '1d')
+          sha=$(cut -d' ' -f1 out/SHA256SUMS.txt)
+          body=$(printf '%s\n\n---\n\n**Read `INSTALL.txt` first, and read `install.bat` and `install.ps1` before you run them.**\n\nSHA-256 of `%s`: `%s`\n' \
+            "$notes" "$(basename "$ZIP")" "$sha")
+          args=(release create "$GITHUB_REF_NAME" "$ZIP" out/SHA256SUMS.txt --title "ViceSave $VERSION" --notes "$body")
+          case "$VERSION" in 0.*|*-*) args+=(--prerelease) ;; esac
+          gh "${args[@]}"

@@ -2,8 +2,8 @@
 # Cross-builds ViceHook.dll and its larp loader (bin\xinput1_4.dll) from our pinned copies of the sources, so
 # ViceSave runs without Kerosene.
 #   ci/build-vicehook.sh OUT_DIR
-# Sources: a git repository with branches vicehook-larp-support (ViceHook, MIT) and
-# minhook-v1.3.3 (MinHook, BSD-2), each pinned to the commit below. Bump a pin only after reviewing the diff.
+# Sources: ViceHook (MIT) and MinHook (BSD-2), each pinned to the commit below. Bump a pin only after
+# reviewing the diff. Override with VICEHOOK_REPO / MINHOOK_REPO, or SRC_REPO for a combined mirror.
 # ci/patches/vicehook-vodka-loader.patch (Kerosene's, MIT, pinned by SHA-256) makes the loader look for
 # mods beside vodka.exe, so the same build runs under Vodka.
 # Env: VICEHOOK_DIR, MINHOOK_DIR (existing checkouts; else cloned), XWIN_DIR (default /opt/xwin/xwin, or
@@ -12,7 +12,8 @@ set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: $0 OUT_DIR" >&2; exit 2; }
 OUT=$(realpath -m "$1")
 
-SRC_REPO=${SRC_REPO:?set SRC_REPO to the git URL of the ViceHook/MinHook sources}
+VICEHOOK_REPO=${VICEHOOK_REPO:-${SRC_REPO:-https://github.com/mods-and-performance/lisan-mp.git}}
+MINHOOK_REPO=${MINHOOK_REPO:-${SRC_REPO:-https://github.com/TsudaKageyu/minhook.git}}
 VICEHOOK_SHA=1f455cf52d5d4e4d722792cc6cebd95b3d009377
 MINHOOK_SHA=9fbd087432700d73fc571118d6a9697a36443d88
 PATCH=$(dirname "$(realpath "$0")")/patches/vicehook-vodka-loader.patch
@@ -24,14 +25,14 @@ JOBS=${JOBS:-$(nproc)}
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 
-# fetch DIR SHA: a checkout of exactly that commit
+# fetch DIR REPO SHA: a checkout of exactly that commit
 fetch() {
   git init -q "$1"
-  git -C "$1" fetch -q --depth 1 "$SRC_REPO" "$2"
+  git -C "$1" fetch -q --depth 1 "$2" "$3"
   git -C "$1" checkout -q FETCH_HEAD
 }
-V=${VICEHOOK_DIR:-}; [ -n "$V" ] || { V=$W/vicehook; fetch "$V" "$VICEHOOK_SHA"; }
-MH=${MINHOOK_DIR:-}; [ -n "$MH" ] || { MH=$W/minhook; fetch "$MH" "$MINHOOK_SHA"; }
+V=${VICEHOOK_DIR:-}; [ -n "$V" ] || { V=$W/vicehook; fetch "$V" "$VICEHOOK_REPO" "$VICEHOOK_SHA"; }
+MH=${MINHOOK_DIR:-}; [ -n "$MH" ] || { MH=$W/minhook; fetch "$MH" "$MINHOOK_REPO" "$MINHOOK_SHA"; }
 for pair in "$V:$VICEHOOK_SHA" "$MH:$MINHOOK_SHA"; do
   d=${pair%%:*} want=${pair##*:}
   got=$(git -C "$d" rev-parse HEAD)
