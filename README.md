@@ -4,15 +4,12 @@
 
 A lightweight hotkey-save and autosave plugin (`ViceSave.asi`) for GTA VI via ViceHook.
 
-- **Hotkey save:** Press **Page Down** at any time to save.
+- **Hotkey save:** Press **Page Down** at any time to save immediately.
 - **Automatic saves:** Saves in the background every 10 minutes by default.
-- **Rotating slots:** Keeps your last 3 saves (configurable up to 10) so you can always roll back.
-- **Player-save protection:** Never overwrites a save you created yourself.
+- **Rotating backups:** Archives your last 3 saves (configurable up to 10) into `mods\ViceSave\slots\slot-1\` .. `slot-N\` so you can always roll back.
+- **Manual-save protection:** Triggers the game's built-in autosave (`SARC0015`) — never touches your manual save slots (`SARC0000`–`SARC0014`), and backs up your manual saves to `mods\ViceSave\guard\` before every save.
 
-Compatible with **larp**, **larp-amd**, **GIMZZY's build**, **Nerr**, **Vodka**, and **MiniXS**. Works with or without **Kerosene** (the release zip bundles ViceHook and its loader).
-
-> [!WARNING]
-> **Early release — not yet verified in-game.** Back up your save folder before trying it, and test on a save you don't mind losing.
+Verified in-game on **larp** (game build `1794606036` / Xbox Series `1.0.2.1`). Also compatible with **larp-amd**, **GIMZZY's build**, **Nerr**, **Vodka**, and **MiniXS**. Works with or without **Kerosene** (the release zip bundles ViceHook and its loader).
 
 ## Installation
 
@@ -35,21 +32,17 @@ Download the latest release zip from **Releases**, extract it to a regular folde
 
 Full step-by-step instructions are also included in [`install/INSTALL.txt`](install/INSTALL.txt).
 
-## First-Time Setup
+## Usage
 
-1. Launch the game. You should see an on-screen notification: **"ViceSave ready: Page Down saves"**.
-2. Load a save you don't mind testing on and press **Page Down**.
-3. Check the notification:
-   - **"saved to slot 1"** — Working! Press **Page Down** two more times to initialize slots 2 and 3.
-   - **"that didn't save"** — Press **Page Down** again. ViceSave automatically steps through candidate save operations until one writes to disk, then remembers it in `state.txt`.
-   - **"couldn't find a way..."** — Save discovery couldn't find a working op on your build. Open an issue and attach `mods\ViceSave\vicesave.log`.
-4. Once your slots are initialized, **Page Down** saves on demand and autosave runs every 10 minutes.
+1. Launch the game. Once loaded into gameplay, you will see an on-screen notification: **"ViceSave ready: Page Down saves"**.
+2. Press **Page Down** at any time to trigger an immediate save. You will see **"ViceSave: saved (slot 1/3)"** once the save finishes writing (~1–2 seconds) and is archived.
+3. Automatic saves run every **10 minutes** by default and notify **"ViceSave: autosaved (slot N/3)"**. No initial setup is required.
 
 ## Safety & Save Protection
 
 - **Smart timing:** ViceSave defers saving while you are dead, wanted, airborne, ragdolling, swimming, on a loading screen, faded out, or switching characters. *(Avoid saving mid-mission, as mission/cutscene detection is not yet available.)*
-- **Guard backups:** Before every save, ViceSave snapshots your save folder and copies your own saves to `mods\ViceSave\guard\`.
-- **Automatic halt:** Autosave only writes to slots previously initialized by your manual saves. If anything unexpected ever touches a player-created save, autosave disables itself immediately and preserves the backup in `guard\`.
+- **Manual saves untouched:** ViceSave calls the game's `DO_AUTO_SAVE` native, which only writes to the autosave container (`SARC0015`) and leaves manual save slots untouched.
+- **Guard backups & automatic halt:** Before every save, ViceSave snapshots your save folder and copies non-autosave files to `mods\ViceSave\guard\`. If an autosave ever modifies an existing manual save file, autosave disables itself immediately and preserves the pre-save backup in `guard-<timestamp>\`.
 
 ## Configuration
 
@@ -57,27 +50,26 @@ On first launch, ViceSave creates `mods\ViceSave\ViceSave.ini` with defaults:
 
 | Key | Default | Description |
 |---|---|---|
-| `slots` | `3` | Number of rotating save slots (`1`–`10`). |
+| `slots` | `3` | Number of rotating backup slots in `mods\ViceSave\slots\` (`1`–`10`). |
 | `interval_min` | `10` | Autosave interval in minutes (`0` disables autosave). |
 | `save_key` | `PageDown` | Key to trigger a manual save (`F1`–`F24`, `PageDown`, `PageUp`, `Home`, `End`, `Insert`, `Delete`, `Pause`, or hex virtual-key code like `0x22`). |
-| `op_key` | `none` | Optional key to manually step to the next candidate save operation. |
 | `save_dir` | *(auto)* | Override the game's save folder path if auto-detection fails (supports `%ENV%` variables). |
-| `first_op` | `0` | Starting save operation ID for slot discovery (`state.txt` takes precedence once learned). |
-| `watch_secs` | `20` | Seconds to monitor and log save status after queuing a save. |
+| `watch_secs` | `5` | Seconds to wait for the game to finish writing the save before archiving it. |
 
 ## Files & Troubleshooting
 
 All runtime files live in `mods\ViceSave\`:
 
 - `ViceSave.ini` — Configuration file.
-- `vicesave.log` — Detailed log of every save attempt, status code, and error. Attach this when reporting bugs.
-- `state.txt` — Persisted slot index and discovered save operation.
-- `guard\` — Backups of your player-created saves.
+- `vicesave.log` — Detailed log of every save attempt and error. Attach this when reporting bugs.
+- `state.txt` — Persisted backup slot index (and halt flag, if triggered).
+- `slots\slot-1\` .. `slot-N\` — Rotating backup copies of your last `N` ViceSave saves.
+- `guard\` — Pre-save backups of your manual saves.
 
 **Common issues:**
 - **No "ViceSave ready" banner on startup:** Verify `mods\ViceSave.asi`, `mods\ViceHook.dll`, and the loader (`xinput1_4.dll`) are in the right locations for your setup.
 - **"couldn't find the game's save folder":** Manual saves still work, but autosave stays off. Set `save_dir = <path>` in `mods\ViceSave\ViceSave.ini`.
-- **Need to restore a save:** Check `mods\ViceSave\guard\` (and any `guard-<date>` folders).
+- **Need to roll back to an earlier save:** Close the game and copy the `SARC0015~...` folder from `mods\ViceSave\slots\slot-N\` (or a manual save from `mods\ViceSave\guard\`) back into your game's `7952987A\saves\` folder.
 
 ## Uninstall
 

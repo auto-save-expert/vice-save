@@ -4,10 +4,10 @@
 
 ```sh
 cargo test
-SRC_REPO=<git url of the ViceHook/MinHook sources> ci/build.sh dist/vicesave.zip
+ci/build.sh dist/vicesave.zip
 ```
 
-Requires Rust, `cargo-xwin`, `clang`, `lld`, and `zip`.
+Requires Rust, `cargo-xwin`, `clang`, `lld`, `llvm`, and `zip`. ViceHook and MinHook are fetched from their pinned commits (override with `SRC_REPO`, `VICEHOOK_REPO`, or `MINHOOK_REPO`).
 
 ## Layout
 

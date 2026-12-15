@@ -1,11 +1,12 @@
-//! ViceSave.asi: saves the game on a key, or on a timer, rotating through a few save slots. A ViceHook
-//! plugin, loaded beside ViceHook.dll like Kerosene.asi, so it runs under larp.
+//! ViceSave.asi: saves the game on a key, or on a timer, archiving each save into rotating backup slots.
+//! A ViceHook plugin, loaded beside ViceHook.dll like Kerosene.asi, so it runs under larp.
 //!
 //! Files live in `ViceSave\` beside the .asi: `ViceSave.ini` (written with defaults on first start),
-//! `state.txt` (the next slot) and `vicesave.log` (every save request and status code).
+//! `state.txt` (the next backup slot), `slots\slot-N\` (rotating backups), `guard\` (manual save backups),
+//! and `vicesave.log` (every save request).
 //!
-//! The platform-free parts (`config`, `guard`, `locate`, `saver`) build and test on any machine; `hook`, `game` and the entry
-//! point are Windows only.
+//! The platform-free parts (`config`, `guard`, `locate`, `saver`) build and test on any machine; `hook`,
+//! `game` and the entry point are Windows only.
 
 pub mod config;
 pub mod guard;
@@ -22,8 +23,8 @@ mod entry {
     use crate::config::{self, key_name};
     use crate::game::{expand, read_state, VhGame};
     use crate::guard::Guard;
-    use crate::locate;
     use crate::hook;
+    use crate::locate;
     use crate::saver::{Game, Input, Saver};
     use std::ffi::c_void;
     use std::fs::OpenOptions;
@@ -34,9 +35,7 @@ mod entry {
 
     static MODULE: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
     static SAVE_KEY: AtomicU32 = AtomicU32::new(0);
-    static OP_KEY: AtomicU32 = AtomicU32::new(0);
     static SAVE_PRESSED: AtomicBool = AtomicBool::new(false);
-    static OP_PRESSED: AtomicBool = AtomicBool::new(false);
 
     #[link(name = "kernel32")]
     extern "system" {
@@ -67,8 +66,6 @@ mod entry {
         }
         if vk == SAVE_KEY.load(Ordering::Relaxed) {
             SAVE_PRESSED.store(true, Ordering::Relaxed);
-        } else if vk != 0 && vk == OP_KEY.load(Ordering::Relaxed) {
-            OP_PRESSED.store(true, Ordering::Relaxed);
         }
     }
 
@@ -98,7 +95,6 @@ mod entry {
         let save_dir_ok = save_dir.as_ref().is_some_and(|d| d.is_dir());
         let halted = st.ledger.halted.clone();
         let ledger = std::mem::take(&mut st.ledger);
-        let learned = st.learned;
         let next_slot = st.next_slot;
         let guard = Guard::new(save_dir.clone().filter(|_| save_dir_ok), dir.clone(), ledger);
         let mut g = VhGame::new(log, state, st, guard);
@@ -139,26 +135,22 @@ mod entry {
         }
 
         let t0 = Instant::now();
-        let mut s = Saver::new(cfg.clone(), 0.0, next_slot, learned);
+        let mut s = Saver::new(cfg.clone(), 0.0, next_slot);
         g.notify(&format!("ViceSave ready: {} saves", key_name(cfg.save_key)));
         g.log(&format!(
-            "{} slots, next is slot {} (op {}); save key {}, op key {}, autosave {}",
+            "{} backup slots, next is slot {}; save key {}, autosave {}",
             cfg.slots,
             s.slot() + 1,
-            s.op(),
             key_name(cfg.save_key),
-            if cfg.op_key == 0 { "off".into() } else { key_name(cfg.op_key) },
             if cfg.interval_min == 0 { "off".into() } else { format!("every {} min", cfg.interval_min) }
         ));
         SAVE_KEY.store(cfg.save_key, Ordering::Relaxed);
-        OP_KEY.store(cfg.op_key, Ordering::Relaxed);
         unsafe { hook::keyboardHandlerRegister(on_key) };
 
         loop {
             hook::wait(0);
             let input = Input {
                 save: SAVE_PRESSED.swap(false, Ordering::Relaxed),
-                step_op: OP_PRESSED.swap(false, Ordering::Relaxed),
             };
             let now = t0.elapsed().as_secs_f64();
             if let Err(p) = catch_unwind(AssertUnwindSafe(|| s.tick(&mut g, now, input))) {

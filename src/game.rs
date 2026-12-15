@@ -1,8 +1,8 @@
 //! The real game behind `saver::Game`. Windows only.
 
+use crate::guard::{Guard, Ledger};
 use crate::hook::{self, check as c, need, Entity, A};
 use crate::saver::Game;
-use crate::guard::{Guard, Ledger};
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Write;
@@ -13,19 +13,16 @@ pub struct VhGame {
     log: Option<File>,
     state: PathBuf,
     next_slot: u32,
-    learned: Option<(i32, bool)>,
     guard: Guard,
 }
 
 pub struct State {
     /// 0-based
     pub next_slot: u32,
-    /// first_op and whether a key save proved it
-    pub learned: Option<(i32, bool)>,
     pub ledger: Ledger,
 }
 
-/// `state.txt`: `next_slot = N` (1-based), `first_op = N`, `first_op_proven = yes|no` and the guard's ledger.
+/// `state.txt`: `next_slot = N` (1-based) and optional `autosave_halted = ...`.
 pub fn read_state(state: &Path) -> State {
     let text = std::fs::read_to_string(state).unwrap_or_default();
     let get = |key: &str| {
@@ -35,8 +32,7 @@ pub fn read_state(state: &Path) -> State {
         })
     };
     let next_slot = get("next_slot").and_then(|v| v.parse::<u32>().ok()).map_or(0, |n| n.saturating_sub(1));
-    let learned = get("first_op").and_then(|v| v.parse().ok()).map(|op| (op, get("first_op_proven").as_deref() == Some("yes")));
-    State { next_slot, learned, ledger: Ledger::parse(&text) }
+    State { next_slot, ledger: Ledger::parse(&text) }
 }
 
 /// `%NAME%` replaced by the environment variable, left as it is when unset.
@@ -68,19 +64,16 @@ pub fn expand(path: &str) -> String {
 impl VhGame {
     pub fn new(log: Option<File>, state: PathBuf, st: State, guard: Guard) -> VhGame {
         let have = c::ALL.iter().map(|(_, id)| *id).filter(|&id| hook::exists(id)).collect();
-        VhGame { have, log, state, next_slot: st.next_slot, learned: st.learned, guard }
+        VhGame { have, log, state, next_slot: st.next_slot, guard }
     }
 
     fn write_state(&mut self) {
         let mut text = format!(
-            "# Written by ViceSave. next_slot: where the next save goes. owned/shared/retired: which save files\n\
-             # are ViceSave's, so autosave never goes over yours. Remove autosave_halted to let autosave run again.\n\
+            "# Written by ViceSave. next_slot: next backup slot in mods\\ViceSave\\slots\\.\n\
+             # Remove autosave_halted to let autosave run again.\n\
              next_slot = {}\n",
             self.next_slot + 1
         );
-        if let Some((op, proven)) = self.learned {
-            text.push_str(&format!("first_op = {op}\nfirst_op_proven = {}\n", if proven { "yes" } else { "no" }));
-        }
         self.guard.ledger.write(&mut text);
         if let Err(e) = std::fs::write(&self.state, text) {
             self.log(&format!("cannot write state.txt: {e}"));
@@ -101,12 +94,8 @@ impl VhGame {
 }
 
 impl Game for VhGame {
-    fn queue(&mut self, op: i32) -> bool {
-        hook::call_bool(need::QUEUE_SAVEGAME_OPERATION, &[A::I(op)])
-    }
-
-    fn status(&mut self, op: i32) -> i32 {
-        hook::call_i32(need::GET_STATUS_OF_SAVEGAME_OPERATION, &[A::I(op)])
+    fn queue(&mut self) -> bool {
+        hook::call_bool(need::DO_AUTO_SAVE, &[])
     }
 
     fn blocked(&mut self) -> Option<&'static str> {
@@ -163,47 +152,35 @@ impl Game for VhGame {
         self.write_state();
     }
 
-    fn autosave_ok(&mut self, op: i32) -> Result<(), String> {
-        let retired = self.guard.ledger.retired.len();
-        let r = self.guard.autosave_ok(op);
-        if self.guard.ledger.retired.len() != retired {
-            self.write_state();
-        }
-        r
+    fn autosave_ok(&mut self) -> Result<(), String> {
+        self.guard.autosave_ok()
     }
 
     fn before_save(&mut self) -> Result<(), String> {
         self.guard.before_save()
     }
 
-    fn remember_op(&mut self, first_op: i32, proven: bool) {
-        self.learned = Some((first_op, proven));
-        self.write_state();
-    }
-
-    fn after_save(&mut self, op: i32, auto: bool) -> Option<bool> {
+    fn after_save(&mut self, slot: u32, auto: bool) -> Option<bool> {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let watched = self.guard.save_dir.is_some();
-        let o = self.guard.after_save(op, auto, &stamp.to_string());
-        let wrote = !o.claimed.is_empty() || o.touched_own || !o.now_shared.is_empty() || o.breach.is_some();
-        if !o.claimed.is_empty() {
-            self.log(&format!("op {op} wrote {}: ViceSave's now", o.claimed.join(", ")));
-        }
-        if !o.now_shared.is_empty() {
-            self.log(&format!("shared by more than one op, never claimed: {}", o.now_shared.join(", ")));
-        }
-        if !o.overwrote.is_empty() {
-            let msg = format!("the key save replaced {}; the old copy is in ViceSave\\guard", o.overwrote.join(", "));
-            self.log(&msg);
-            self.notify(&format!("ViceSave: {msg}"));
-        }
+        let o = self.guard.after_save(slot, auto, &stamp.to_string());
         if let Some(b) = &o.breach {
             self.log(&format!("AUTOSAVE HALTED: {b}"));
-            self.notify("ViceSave: autosave touched a save that isn't its own and is now off. See vicesave.log");
+            self.notify("ViceSave: autosave touched a manual save and is now off. See vicesave.log");
+        }
+        if let Some(err) = &o.archive_err {
+            self.log(&format!("could not archive slot {}: {err}", slot + 1));
+        }
+        if !o.written.is_empty() {
+            if let Some(n) = o.archived_slot {
+                self.log(&format!("wrote {} -> archived to slots\\slot-{n}", o.written.join(", ")));
+            } else {
+                self.log(&format!("wrote {}", o.written.join(", ")));
+            }
         }
         self.write_state();
-        watched.then_some(wrote)
+        watched.then_some(!o.written.is_empty())
     }
 }

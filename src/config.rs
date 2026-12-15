@@ -6,28 +6,23 @@ pub const MAX_SLOTS: u32 = 10;
 
 pub const DEFAULT_INI: &str = "\
 # ViceSave settings. Read when the game starts (or when ViceHook reloads plugins).
-# Nothing here needs changing: press F9 in game and ViceSave sets itself up.
+# Nothing here needs changing: press Page Down in game to save, or let autosave run every 10 min.
 #
-# slots: how many save slots to rotate through, 1 to 10. Each save goes to the next slot and wraps
-#        around, so the last few saves are always there to fall back on.
+# slots: how many backup slots to rotate through in mods\\ViceSave\\slots\\, 1 to 10. Each save copies
+#        the new autosave into the next slot and wraps around, so the last few saves are always there
+#        to roll back to.
 slots = 3
-# first_op: where ViceSave starts looking for the game's way to save (slot 1; slot 2 is first_op + 1 and
-#           so on). F9 finds the right one by itself and keeps it in state.txt, which wins over this.
-first_op = 0
 # save_dir: the game's save folder. Blank = found by itself (the 7952987A\\saves folder of larp, larp-amd,
-#           GIMZZY's build or MiniXS). ViceSave watches it so an autosave never goes over a save you made.
+#           GIMZZY's build or MiniXS). ViceSave watches it to archive each save and protect manual saves.
 #           %VARS% are expanded.
 save_dir =
-# interval_min: autosave every this many minutes, 0 = off. Autosave starts once F9 has made a save, and
-#               only ever writes the slots F9 set up.
+# interval_min: autosave every this many minutes, 0 = off.
 interval_min = 10
-# watch_secs: how long to log the save's status after queueing it.
-watch_secs = 20
+# watch_secs: how long to wait for the game to finish writing the save before archiving it.
+watch_secs = 5
 # Keys: F1-F24, PageDown, PageUp, Home, End, Insert, Delete, Pause, none, or a virtual-key code such as
 # 0x22. Page Down by default because the layers use most F keys themselves (Vodka and Nerr use F9).
 save_key = PageDown
-# op_key: skip to the next way of saving by hand (the save key does this by itself when nothing saves).
-op_key = none
 ";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,7 +38,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { slots: 3, first_op: 0, save_dir: String::new(), interval_min: 10, watch_secs: 20, save_key: 0x22, op_key: 0 }
+        Config { slots: 3, first_op: 0, save_dir: String::new(), interval_min: 10, watch_secs: 5, save_key: 0x22, op_key: 0 }
     }
 }
 

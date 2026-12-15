@@ -86,18 +86,15 @@ pub fn wait(ms: u32) {
 
 /// Without these ViceSave can't work, and stays idle.
 pub mod need {
-    /// guide: third-party name, unchecked in game.
-    pub const QUEUE_SAVEGAME_OPERATION: u64 = 0x25B9A814D864F969;
-    /// guide: third-party name, unchecked in game.
-    pub const GET_STATUS_OF_SAVEGAME_OPERATION: u64 = 0x086AC7EAE4F9A5D4;
+    /// verified-in-binary (1794606036): queues CSavegameQueuedOperation_Autosave (SARC0015). () -> bool
+    pub const DO_AUTO_SAVE: u64 = 0xC558FB942845F764;
     /// verified-medium
     pub const PLAYER_PED_ID: u64 = 0x6471F11FF69D8A77;
     /// corroborated
     pub const GET_PLAYER_INDEX: u64 = 0x26A8372BB81C7A4F;
 
-    pub const ALL: [(&str, u64); 4] = [
-        ("_QUEUE_SAVEGAME_OPERATION", QUEUE_SAVEGAME_OPERATION),
-        ("_GET_STATUS_OF_SAVEGAME_OPERATION", GET_STATUS_OF_SAVEGAME_OPERATION),
+    pub const ALL: [(&str, u64); 3] = [
+        ("DO_AUTO_SAVE", DO_AUTO_SAVE),
         ("PLAYER_PED_ID", PLAYER_PED_ID),
         ("GET_PLAYER_INDEX", GET_PLAYER_INDEX),
     ];
