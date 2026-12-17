@@ -10,6 +10,10 @@
 
 A simple hotkey-save and autosave plugin for GTA VI.
 
+## Why?
+
+GTA VI already has autosave, but it only triggers on hardcoded in-game events. If you're exploring or messing around and the game crashes, you can lose a lot of progress. ViceSave fixes that by letting you save on demand with a hotkey and automatically saving on a regular timer.
+
 ## Features
 
 - **Hotkey save:** Press **Page Down** at any time to save.
